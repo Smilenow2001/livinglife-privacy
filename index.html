@@ -1,0 +1,1058 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trading Strategy Analyzer</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #58a6ff;
+      --green: #3fb950;
+      --red: #f85149;
+      --yellow: #d29922;
+      --purple: #bc8cff;
+      --orange: #ffa657;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #1a2332 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 24px 32px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    header .logo {
+      font-size: 28px;
+    }
+
+    header .title-block h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+
+    header .title-block p {
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 2px;
+    }
+
+    .disclaimer {
+      background: rgba(210, 153, 34, 0.12);
+      border: 1px solid rgba(210, 153, 34, 0.4);
+      border-radius: 8px;
+      margin: 20px 32px 0;
+      padding: 10px 16px;
+      color: var(--yellow);
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .disclaimer strong { font-weight: 600; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px 32px 48px;
+    }
+
+    .input-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .input-card h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 16px;
+      color: var(--text);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: flex-end;
+    }
+
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .input-group label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .input-group .hint {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .input-group .hint a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .input-group .hint a:hover { text-decoration: underline; }
+
+    input[type="text"], input[type="password"], select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus, input[type="password"]:focus, select:focus {
+      border-color: var(--accent);
+    }
+
+    #tickerInput { width: 160px; text-transform: uppercase; }
+    #apiKeyInput { width: 260px; font-family: monospace; }
+
+    select {
+      background: var(--bg);
+      cursor: pointer;
+      width: 160px;
+    }
+
+    select option { background: var(--bg); }
+
+    .btn {
+      padding: 10px 24px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0d1117;
+    }
+
+    .btn-primary:hover { background: #79b8ff; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .spinner {
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(13,17,23,0.3);
+      border-top-color: #0d1117;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .error-msg {
+      background: rgba(248, 81, 73, 0.12);
+      border: 1px solid rgba(248, 81, 73, 0.4);
+      color: var(--red);
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 13px;
+      margin-top: 12px;
+      display: none;
+    }
+
+    /* Results */
+    #results { display: none; }
+
+    .ticker-header {
+      display: flex;
+      align-items: baseline;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .ticker-header h2 {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .ticker-header .price {
+      font-size: 28px;
+      font-weight: 300;
+    }
+
+    .ticker-header .change {
+      font-size: 15px;
+      padding: 2px 10px;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .change.positive { background: rgba(63,185,80,0.15); color: var(--green); }
+    .change.negative { background: rgba(248,81,73,0.15); color: var(--red); }
+
+    .ticker-header .as-of {
+      font-size: 12px;
+      color: var(--muted);
+      margin-left: auto;
+    }
+
+    /* Summary cards */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+
+    .card-label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+    }
+
+    .card-value {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .card-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    .card-value.green { color: var(--green); }
+    .card-value.red { color: var(--red); }
+    .card-value.yellow { color: var(--yellow); }
+    .card-value.neutral { color: var(--text); }
+
+    .signal-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 6px;
+    }
+
+    .signal-badge.buy { background: rgba(63,185,80,0.15); color: var(--green); border: 1px solid rgba(63,185,80,0.3); }
+    .signal-badge.sell { background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); }
+    .signal-badge.hold { background: rgba(139,148,158,0.15); color: var(--muted); border: 1px solid rgba(139,148,158,0.3); }
+
+    /* Charts */
+    .chart-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .chart-section h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+    }
+
+    .chart-container {
+      position: relative;
+    }
+
+    /* Signals table */
+    .signals-section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .signals-section h3 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--muted);
+      font-weight: 500;
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 10px 12px;
+      font-size: 13px;
+      border-bottom: 1px solid rgba(48,54,61,0.5);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .tag-buy { background: rgba(63,185,80,0.15); color: var(--green); }
+    .tag-sell { background: rgba(248,81,73,0.15); color: var(--red); }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 16px 32px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    @media (max-width: 600px) {
+      header, .container { padding: 16px; }
+      .disclaimer { margin: 16px 16px 0; }
+      .input-row { flex-direction: column; }
+      #tickerInput, #apiKeyInput, select { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">📈</div>
+  <div class="title-block">
+    <h1>Trading Strategy Analyzer</h1>
+    <p>Technical analysis — RSI, MACD, Bollinger Bands, Moving Averages</p>
+  </div>
+</header>
+
+<div class="disclaimer">
+  <strong>Educational use only.</strong> This tool is for learning and analysis purposes. Nothing here constitutes financial advice. Day trading carries substantial risk of loss. Past signals do not predict future results.
+</div>
+
+<div class="container">
+
+  <div class="input-card">
+    <h2>Analyze a Stock</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label>API Key</label>
+        <input type="password" id="apiKeyInput" placeholder="Your Alpha Vantage key" />
+        <span class="hint">Free key at <a href="https://www.alphavantage.co/support/#api-key" target="_blank">alphavantage.co</a> &nbsp;|&nbsp; Demo: use key <code>demo</code> + ticker <code>IBM</code></span>
+      </div>
+      <div class="input-group">
+        <label>Ticker Symbol</label>
+        <input type="text" id="tickerInput" placeholder="e.g. AAPL" maxlength="10" />
+      </div>
+      <div class="input-group">
+        <label>Interval</label>
+        <select id="intervalSelect">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>&nbsp;</label>
+        <button class="btn btn-primary" id="analyzeBtn" onclick="analyze()">
+          <div class="spinner" id="spinner"></div>
+          <span id="btnText">Analyze</span>
+        </button>
+      </div>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <div id="results">
+    <div class="ticker-header">
+      <h2 id="displayTicker"></h2>
+      <span class="price" id="displayPrice"></span>
+      <span class="change" id="displayChange"></span>
+      <span class="as-of" id="displayDate"></span>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-label">RSI (14)</div>
+        <div class="card-value" id="cardRSI">—</div>
+        <div class="card-sub" id="cardRSISub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">MACD Signal</div>
+        <div class="card-value" id="cardMACD">—</div>
+        <div class="card-sub" id="cardMACDSub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">Bollinger Bands</div>
+        <div class="card-value" id="cardBB">—</div>
+        <div class="card-sub" id="cardBBSub"></div>
+      </div>
+      <div class="card">
+        <div class="card-label">SMA 20 / 50</div>
+        <div class="card-value" id="cardSMA">—</div>
+        <div class="card-sub" id="cardSMASub"></div>
+      </div>
+      <div class="card" style="grid-column: span 1;">
+        <div class="card-label">Overall Signal</div>
+        <div id="overallSignal"></div>
+        <div class="card-sub" id="overallReason"></div>
+      </div>
+    </div>
+
+    <!-- Price Chart -->
+    <div class="chart-section">
+      <h3>Price &amp; Indicators</h3>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#58a6ff"></div> Close</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ffa657"></div> SMA 20</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#bc8cff"></div> SMA 50</div>
+        <div class="legend-item"><div class="legend-dot" style="background:rgba(63,185,80,0.6)"></div> BB Upper/Lower</div>
+      </div>
+      <div class="chart-container" style="height:320px">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </div>
+
+    <!-- RSI Chart -->
+    <div class="chart-section">
+      <h3>RSI (14) — Relative Strength Index</h3>
+      <div class="legend">
+        <div class="legend-item" style="color:#d29922">— Overbought (70)</div>
+        <div class="legend-item" style="color:#3fb950">— Oversold (30)</div>
+      </div>
+      <div class="chart-container" style="height:180px">
+        <canvas id="rsiChart"></canvas>
+      </div>
+    </div>
+
+    <!-- MACD Chart -->
+    <div class="chart-section">
+      <h3>MACD (12, 26, 9)</h3>
+      <div class="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#58a6ff"></div> MACD Line</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f85149"></div> Signal Line</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#8b949e"></div> Histogram</div>
+      </div>
+      <div class="chart-container" style="height:200px">
+        <canvas id="macdChart"></canvas>
+      </div>
+    </div>
+
+    <!-- Signals Table -->
+    <div class="signals-section">
+      <h3>Recent Signals (last 30 sessions)</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Close</th>
+            <th>Signal</th>
+            <th>Reason</th>
+            <th>RSI</th>
+            <th>MACD Hist</th>
+          </tr>
+        </thead>
+        <tbody id="signalsTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<footer>
+  Data provided by <a href="https://www.alphavantage.co" target="_blank" style="color:var(--accent);text-decoration:none">Alpha Vantage</a> &nbsp;|&nbsp;
+  Not financial advice &nbsp;|&nbsp; For educational purposes only
+</footer>
+
+<script>
+// ─── Chart instances ──────────────────────────────────────────────────────────
+let priceChartInstance = null;
+let rsiChartInstance   = null;
+let macdChartInstance  = null;
+
+// ─── Technical Indicator Math ─────────────────────────────────────────────────
+
+function sma(data, period) {
+  return data.map((_, i) => {
+    if (i < period - 1) return null;
+    const slice = data.slice(i - period + 1, i + 1);
+    return slice.reduce((a, b) => a + b, 0) / period;
+  });
+}
+
+function ema(data, period) {
+  const k = 2 / (period + 1);
+  const out = [];
+  let prev = null;
+  for (let i = 0; i < data.length; i++) {
+    const v = data[i];
+    if (v === null || v === undefined) { out.push(null); continue; }
+    if (prev === null) { prev = v; out.push(v); continue; }
+    prev = v * k + prev * (1 - k);
+    out.push(prev);
+  }
+  return out;
+}
+
+function rsi(closes, period = 14) {
+  const out = new Array(period).fill(null);
+  let avgGain = 0, avgLoss = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) avgGain += d; else avgLoss += Math.abs(d);
+  }
+  avgGain /= period;
+  avgLoss /= period;
+  out.push(100 - 100 / (1 + avgGain / (avgLoss || 1e-9)));
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    avgGain = (avgGain * (period - 1) + (d > 0 ? d : 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + (d < 0 ? Math.abs(d) : 0)) / period;
+    out.push(100 - 100 / (1 + avgGain / (avgLoss || 1e-9)));
+  }
+  return out;
+}
+
+function macd(closes) {
+  const ema12 = ema(closes, 12);
+  const ema26 = ema(closes, 26);
+  const macdLine = ema12.map((v, i) => (v !== null && ema26[i] !== null) ? v - ema26[i] : null);
+  const validMacd = macdLine.filter(v => v !== null);
+  const rawSignal = ema(validMacd, 9);
+  const nullCount = macdLine.filter(v => v === null).length;
+  const signalLine = Array(nullCount).fill(null).concat(rawSignal);
+  const histogram = macdLine.map((v, i) => (v !== null && signalLine[i] !== null) ? v - signalLine[i] : null);
+  return { macdLine, signalLine, histogram };
+}
+
+function bollingerBands(closes, period = 20) {
+  const mid = sma(closes, period);
+  const upper = [], lower = [];
+  closes.forEach((_, i) => {
+    if (mid[i] === null) { upper.push(null); lower.push(null); return; }
+    const slice = closes.slice(i - period + 1, i + 1);
+    const mean = mid[i];
+    const sd = Math.sqrt(slice.reduce((s, v) => s + (v - mean) ** 2, 0) / period);
+    upper.push(mean + 2 * sd);
+    lower.push(mean - 2 * sd);
+  });
+  return { upper, mid, lower };
+}
+
+// ─── Signal Generation ────────────────────────────────────────────────────────
+
+function generateSignals(closes, rsiArr, macdData, bbData) {
+  const { macdLine, signalLine, histogram } = macdData;
+  const { upper, lower } = bbData;
+  const signals = [];
+  for (let i = 1; i < closes.length; i++) {
+    let bull = 0, bear = 0;
+    const reasons = [];
+    // RSI
+    if (rsiArr[i] !== null) {
+      if (rsiArr[i] < 30)      { bull += 2; reasons.push('RSI oversold'); }
+      else if (rsiArr[i] < 40) { bull += 1; reasons.push('RSI approaching oversold'); }
+      if (rsiArr[i] > 70)      { bear += 2; reasons.push('RSI overbought'); }
+      else if (rsiArr[i] > 60) { bear += 1; reasons.push('RSI approaching overbought'); }
+    }
+    // MACD crossover
+    if (macdLine[i] !== null && signalLine[i] !== null &&
+        macdLine[i-1] !== null && signalLine[i-1] !== null) {
+      if (macdLine[i] > signalLine[i] && macdLine[i-1] <= signalLine[i-1]) {
+        bull += 2; reasons.push('MACD bullish crossover');
+      }
+      if (macdLine[i] < signalLine[i] && macdLine[i-1] >= signalLine[i-1]) {
+        bear += 2; reasons.push('MACD bearish crossover');
+      }
+      if (histogram[i] > 0 && histogram[i-1] <= 0) { bull += 1; reasons.push('MACD histogram positive'); }
+      if (histogram[i] < 0 && histogram[i-1] >= 0) { bear += 1; reasons.push('MACD histogram negative'); }
+    }
+    // Bollinger Bands
+    if (upper[i] !== null) {
+      if (closes[i] < lower[i]) { bull += 1; reasons.push('Below lower BB'); }
+      if (closes[i] > upper[i]) { bear += 1; reasons.push('Above upper BB'); }
+    }
+    let signal = 'HOLD';
+    if (bull >= 3 && bull > bear + 1) signal = 'BUY';
+    else if (bear >= 3 && bear > bull + 1) signal = 'SELL';
+    signals.push({ bull, bear, signal, reasons });
+  }
+  return signals;
+}
+
+// ─── Chart Helpers ────────────────────────────────────────────────────────────
+
+const chartDefaults = {
+  responsive: true,
+  maintainAspectRatio: false,
+  animation: false,
+  interaction: { mode: 'index', intersect: false },
+  plugins: {
+    legend: { display: false },
+    tooltip: {
+      backgroundColor: '#21262d',
+      borderColor: '#30363d',
+      borderWidth: 1,
+      titleColor: '#e6edf3',
+      bodyColor: '#8b949e',
+      padding: 10,
+    }
+  },
+  scales: {
+    x: {
+      grid: { color: 'rgba(48,54,61,0.5)' },
+      ticks: { color: '#8b949e', maxRotation: 0, maxTicksLimit: 8 }
+    },
+    y: {
+      grid: { color: 'rgba(48,54,61,0.5)' },
+      ticks: { color: '#8b949e' },
+      position: 'right'
+    }
+  }
+};
+
+function destroyChart(ref) { if (ref) { ref.destroy(); } }
+
+function buildPriceChart(labels, closes, sma20, sma50, bb) {
+  destroyChart(priceChartInstance);
+  const ctx = document.getElementById('priceChart').getContext('2d');
+  priceChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'BB Upper',
+          data: bb.upper,
+          borderColor: 'rgba(63,185,80,0.35)',
+          backgroundColor: 'rgba(63,185,80,0.05)',
+          borderWidth: 1,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          fill: '+1'
+        },
+        {
+          label: 'BB Lower',
+          data: bb.lower,
+          borderColor: 'rgba(63,185,80,0.35)',
+          backgroundColor: 'rgba(63,185,80,0.05)',
+          borderWidth: 1,
+          borderDash: [4, 3],
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'SMA 20',
+          data: sma20,
+          borderColor: '#ffa657',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'SMA 50',
+          data: sma50,
+          borderColor: '#bc8cff',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false
+        },
+        {
+          label: 'Close',
+          data: closes,
+          borderColor: '#58a6ff',
+          backgroundColor: 'rgba(88,166,255,0.06)',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: true
+        }
+      ]
+    },
+    options: {
+      ...chartDefaults,
+      scales: {
+        ...chartDefaults.scales,
+        y: {
+          ...chartDefaults.scales.y,
+          ticks: {
+            ...chartDefaults.scales.y.ticks,
+            callback: v => '$' + v.toFixed(2)
+          }
+        }
+      }
+    }
+  });
+}
+
+function buildRSIChart(labels, rsiData) {
+  destroyChart(rsiChartInstance);
+  const ctx = document.getElementById('rsiChart').getContext('2d');
+  rsiChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'RSI',
+        data: rsiData,
+        borderColor: '#58a6ff',
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: false
+      }]
+    },
+    options: {
+      ...chartDefaults,
+      plugins: {
+        ...chartDefaults.plugins,
+        annotation: {
+          annotations: {
+            ob: { type: 'line', yMin: 70, yMax: 70, borderColor: 'rgba(248,81,73,0.6)', borderWidth: 1, borderDash: [4,3] },
+            os: { type: 'line', yMin: 30, yMax: 30, borderColor: 'rgba(63,185,80,0.6)', borderWidth: 1, borderDash: [4,3] },
+            mid: { type: 'line', yMin: 50, yMax: 50, borderColor: 'rgba(139,148,158,0.3)', borderWidth: 1 }
+          }
+        }
+      },
+      scales: {
+        ...chartDefaults.scales,
+        y: { ...chartDefaults.scales.y, min: 0, max: 100 }
+      }
+    }
+  });
+}
+
+function buildMACDChart(labels, macdLine, signalLine, histogram) {
+  destroyChart(macdChartInstance);
+  const ctx = document.getElementById('macdChart').getContext('2d');
+  const histColors = histogram.map(v => v === null ? 'transparent' : v >= 0 ? 'rgba(63,185,80,0.6)' : 'rgba(248,81,73,0.6)');
+  macdChartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {
+          type: 'line',
+          label: 'MACD',
+          data: macdLine,
+          borderColor: '#58a6ff',
+          borderWidth: 2,
+          pointRadius: 0,
+          fill: false,
+          order: 1
+        },
+        {
+          type: 'line',
+          label: 'Signal',
+          data: signalLine,
+          borderColor: '#f85149',
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          order: 1
+        },
+        {
+          type: 'bar',
+          label: 'Histogram',
+          data: histogram,
+          backgroundColor: histColors,
+          order: 2
+        }
+      ]
+    },
+    options: chartDefaults
+  });
+}
+
+// ─── Data Fetch ───────────────────────────────────────────────────────────────
+
+async function fetchData(ticker, apiKey, interval) {
+  const fn = interval === 'weekly' ? 'TIME_SERIES_WEEKLY' : 'TIME_SERIES_DAILY';
+  const url = `https://www.alphavantage.co/query?function=${fn}&symbol=${ticker}&outputsize=compact&apikey=${apiKey}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const json = await res.json();
+  if (json['Note']) throw new Error('API rate limit reached. Wait 1 minute and try again.');
+  if (json['Information']) throw new Error('API limit reached. Try again tomorrow or use a different key.');
+  if (json['Error Message']) throw new Error(`Unknown ticker "${ticker}"`);
+  const key = interval === 'weekly' ? 'Weekly Time Series' : 'Time Series (Daily)';
+  const series = json[key];
+  if (!series) throw new Error('No data returned. Check ticker and API key.');
+  const dates = Object.keys(series).sort();
+  return dates.map(date => ({
+    date,
+    open:   parseFloat(series[date]['1. open']),
+    high:   parseFloat(series[date]['2. high']),
+    low:    parseFloat(series[date]['3. low']),
+    close:  parseFloat(series[date]['4. close']),
+    volume: parseInt(series[date]['5. volume'])
+  }));
+}
+
+// ─── Main Analyze Function ────────────────────────────────────────────────────
+
+async function analyze() {
+  const apiKey = document.getElementById('apiKeyInput').value.trim();
+  const ticker = document.getElementById('tickerInput').value.trim().toUpperCase();
+  const interval = document.getElementById('intervalSelect').value;
+
+  const errEl = document.getElementById('errorMsg');
+  errEl.style.display = 'none';
+
+  if (!apiKey) { showError('Enter your Alpha Vantage API key.'); return; }
+  if (!ticker) { showError('Enter a ticker symbol.'); return; }
+
+  setLoading(true);
+
+  try {
+    const data = await fetchData(ticker, apiKey, interval);
+    if (data.length < 52) throw new Error('Not enough data to compute indicators.');
+
+    const closes  = data.map(d => d.close);
+    const dates   = data.map(d => d.date);
+    const sma20   = sma(closes, 20);
+    const sma50   = sma(closes, 50);
+    const rsiArr  = rsi(closes, 14);
+    const macdData = macd(closes);
+    const bbData  = bollingerBands(closes, 20);
+    const signals = generateSignals(closes, rsiArr, macdData, bbData);
+
+    // Use the last 100 points for display
+    const n = Math.min(closes.length, 100);
+    const slice = i => a => a.slice(a.length - n);
+
+    const dLabels  = dates.slice(-n);
+    const dCloses  = closes.slice(-n);
+    const dSMA20   = sma20.slice(-n);
+    const dSMA50   = sma50.slice(-n);
+    const dRSI     = rsiArr.slice(-n);
+    const dMACDL   = macdData.macdLine.slice(-n);
+    const dSignalL = macdData.signalLine.slice(-n);
+    const dHist    = macdData.histogram.slice(-n);
+    const dBBU     = bbData.upper.slice(-n);
+    const dBBM     = bbData.mid.slice(-n);
+    const dBBL     = bbData.lower.slice(-n);
+
+    // Current values (latest data point)
+    const last = closes.length - 1;
+    const latestClose = closes[last];
+    const prevClose   = closes[last - 1];
+    const latestRSI   = rsiArr[last];
+    const latestMACD  = macdData.macdLine[last];
+    const latestSig   = macdData.signalLine[last];
+    const latestHist  = macdData.histogram[last];
+    const latestBBU   = bbData.upper[last];
+    const latestBBL   = bbData.lower[last];
+    const latestSMA20 = sma20[last];
+    const latestSMA50 = sma50[last];
+
+    // Header
+    document.getElementById('displayTicker').textContent = ticker;
+    document.getElementById('displayPrice').textContent  = '$' + latestClose.toFixed(2);
+    const chg = latestClose - prevClose;
+    const chgPct = (chg / prevClose * 100).toFixed(2);
+    const chgEl = document.getElementById('displayChange');
+    chgEl.textContent = `${chg >= 0 ? '+' : ''}${chg.toFixed(2)} (${chg >= 0 ? '+' : ''}${chgPct}%)`;
+    chgEl.className = 'change ' + (chg >= 0 ? 'positive' : 'negative');
+    document.getElementById('displayDate').textContent = 'As of ' + dates[last];
+
+    // RSI card
+    const rsiEl = document.getElementById('cardRSI');
+    rsiEl.textContent = latestRSI !== null ? latestRSI.toFixed(1) : '—';
+    rsiEl.className = 'card-value ' + (latestRSI > 70 ? 'red' : latestRSI < 30 ? 'green' : 'neutral');
+    document.getElementById('cardRSISub').textContent =
+      latestRSI > 70 ? 'Overbought zone' : latestRSI < 30 ? 'Oversold zone' : 'Neutral zone';
+
+    // MACD card
+    const macdEl = document.getElementById('cardMACD');
+    const macdBull = latestMACD > latestSig;
+    macdEl.textContent = macdBull ? 'Bullish' : 'Bearish';
+    macdEl.className = 'card-value ' + (macdBull ? 'green' : 'red');
+    document.getElementById('cardMACDSub').textContent =
+      `Hist: ${latestHist !== null ? latestHist.toFixed(3) : '—'}`;
+
+    // BB card
+    const bbEl = document.getElementById('cardBB');
+    const bbPos = latestClose > latestBBU ? 'Above Upper' : latestClose < latestBBL ? 'Below Lower' : 'Inside Bands';
+    bbEl.textContent = bbPos;
+    bbEl.className = 'card-value ' + (bbPos === 'Above Upper' ? 'red' : bbPos === 'Below Lower' ? 'green' : 'neutral');
+    const bbPct = ((latestClose - latestBBL) / (latestBBU - latestBBL) * 100).toFixed(0);
+    document.getElementById('cardBBSub').textContent = `%B: ${bbPct}%`;
+
+    // SMA card
+    const smaEl = document.getElementById('cardSMA');
+    const aboveBoth = latestClose > latestSMA20 && latestClose > latestSMA50;
+    const belowBoth = latestClose < latestSMA20 && latestClose < latestSMA50;
+    smaEl.textContent = aboveBoth ? 'Above Both' : belowBoth ? 'Below Both' : 'Mixed';
+    smaEl.className = 'card-value ' + (aboveBoth ? 'green' : belowBoth ? 'red' : 'yellow');
+    document.getElementById('cardSMASub').textContent =
+      `SMA20 $${latestSMA20.toFixed(2)} · SMA50 $${latestSMA50.toFixed(2)}`;
+
+    // Overall signal
+    const lastSig = signals[signals.length - 1];
+    const sigEl = document.getElementById('overallSignal');
+    sigEl.innerHTML = `<div class="signal-badge ${lastSig.signal.toLowerCase()}">${
+      lastSig.signal === 'BUY' ? '▲' : lastSig.signal === 'SELL' ? '▼' : '●'
+    } ${lastSig.signal}</div>`;
+    document.getElementById('overallReason').textContent =
+      lastSig.reasons.length ? lastSig.reasons.slice(0, 2).join(' · ') : 'No strong signal';
+
+    // Charts
+    buildPriceChart(dLabels, dCloses, dSMA20, dSMA50, { upper: dBBU, lower: dBBL });
+    buildRSIChart(dLabels, dRSI);
+    buildMACDChart(dLabels, dMACDL, dSignalL, dHist);
+
+    // Signals table — last 30 sessions, only rows with BUY or SELL signals
+    const tbody = document.getElementById('signalsTableBody');
+    tbody.innerHTML = '';
+    const recentData  = data.slice(-30);
+    const recentSigs  = signals.slice(-30);
+    const recentRSI   = rsiArr.slice(-30);
+    const recentHist  = macdData.histogram.slice(-30);
+
+    let rowsShown = 0;
+    for (let i = recentData.length - 1; i >= 0; i--) {
+      const s = recentSigs[i];
+      if (!s || s.signal === 'HOLD') continue;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${recentData[i + 1]?.date ?? recentData[i].date}</td>
+        <td>$${recentData[i + 1]?.close.toFixed(2) ?? recentData[i].close.toFixed(2)}</td>
+        <td><span class="tag tag-${s.signal.toLowerCase()}">${s.signal}</span></td>
+        <td style="color:var(--muted)">${s.reasons.join(', ')}</td>
+        <td style="color:${recentRSI[i] < 30 ? 'var(--green)' : recentRSI[i] > 70 ? 'var(--red)' : 'var(--text)'}">${recentRSI[i] !== null ? recentRSI[i].toFixed(1) : '—'}</td>
+        <td style="color:${recentHist[i] > 0 ? 'var(--green)' : 'var(--red)'}">${recentHist[i] !== null ? recentHist[i].toFixed(3) : '—'}</td>
+      `;
+      tbody.appendChild(tr);
+      rowsShown++;
+    }
+
+    if (rowsShown === 0) {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td colspan="6" style="color:var(--muted);text-align:center;padding:20px">No BUY or SELL signals in the last 30 sessions</td>`;
+      tbody.appendChild(tr);
+    }
+
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  } catch (err) {
+    showError(err.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function showError(msg) {
+  const el = document.getElementById('errorMsg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function setLoading(on) {
+  const btn  = document.getElementById('analyzeBtn');
+  const spin = document.getElementById('spinner');
+  const txt  = document.getElementById('btnText');
+  btn.disabled   = on;
+  spin.style.display = on ? 'block' : 'none';
+  txt.textContent    = on ? 'Loading…' : 'Analyze';
+}
+
+// Allow pressing Enter in the inputs
+document.addEventListener('DOMContentLoaded', () => {
+  ['apiKeyInput', 'tickerInput'].forEach(id => {
+    document.getElementById(id).addEventListener('keydown', e => {
+      if (e.key === 'Enter') analyze();
+    });
+  });
+});
+</script>
+</body>
+</html>
